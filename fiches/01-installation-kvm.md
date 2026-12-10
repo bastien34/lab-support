@@ -31,11 +31,11 @@
 - **Vérification** : `getent passwd libvirt-qemu`
     ```
     libvirt-qemu:x:64055:64055:libvirt QEMU user:/nonexistent:/usr/sbin/nologin
-    ```~~
+    ```
 - **Solution** : `sudo systemctl restart libvirtd`
 - **Contrôle** : `systemctl status libvirtd` → `active (running)`, sans l'erreur.
 - **À retenir** : un service démarré pendant l'installation peut rater une ressource créée juste après ; le redémarrer avant de chercher plus loin.
-
+loin
 
 ## 4. Panne n° 3 — « Permission non accordée » sur le socket libvirt
 - **Symptôme** : "permission non accordée" sur le socket libvirt
