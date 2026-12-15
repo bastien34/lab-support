@@ -6,8 +6,11 @@
 
 ## 1. Installation (ce qui a marché)
 - vérification de la virtualisation matérielle : `grep -Ec '(vmx|svm)' /proc/cpuinfo` retourne un résultat supérieur à zéro si la virtualisation matérielle est disponible. 
-- `sudo apt update && sudo apt install -y qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients virt-manager ovmf swtpm swtpm-tools`
+- `sudo apt update && sudo apt install -y qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients virt-manager virt-viewer ovmf swtpm swtpm-tools`
 - `sudo usermod -aG libvirt,kvm "$USER"` puis redémarrage.
+
+`virt-viewer` a été ajouté le 14 décembre : il affiche l'écran d'une VM, et
+`virt-install` en a besoin pour ouvrir la console pendant une installation.
 
 ## 2. Panne n° 1 — paquet `qemu-kvm` introuvable
 - **Symptôme** : `sudo apt install qemu-kvm …` échoue :
@@ -35,7 +38,6 @@
 - **Solution** : `sudo systemctl restart libvirtd`
 - **Contrôle** : `systemctl status libvirtd` → `active (running)`, sans l'erreur.
 - **À retenir** : un service démarré pendant l'installation peut rater une ressource créée juste après ; le redémarrer avant de chercher plus loin.
-loin
 
 ## 4. Panne n° 3 — « Permission non accordée » sur le socket libvirt
 - **Symptôme** : "permission non accordée" sur le socket libvirt
