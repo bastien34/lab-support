@@ -50,6 +50,28 @@ La première étape qui échoue localise la panne.
 ## 5. Comprendre : voisine ou ailleurs ?
 Le masque décide **comment** Windows envoie : si la destination est dans son réseau, il envoie directement ; sinon, il confie le paquet à la passerelle. La passerelle est toujours voisine du poste ; elle a toujours une adresse dans chacun des réseaux qu'elle relie.
 
+Ce que fait le poste avant d'envoyer un paquet (ajouté le 18/12) :
+
+```mermaid
+flowchart TD
+    A[Destination tapée] --> B["1. Nom → adresse IP<br/>cache, hosts, puis DNS<br/>(étape sautée si on tape une IP)"]
+    B -- échec --> F1["Hôte introuvable<br/>→ DNS"]
+    B --> C{"2. Même réseau ?<br/>IP comparée au masque"}
+    C -- oui --> D1["3. Envoi direct<br/>ARP du destinataire"]
+    C -- non --> D2["3. Vers la passerelle<br/>ARP de la passerelle"]
+    D1 -- pas de réponse --> F3["Pas de réponse ARP<br/>« Impossible de joindre l'hôte »"]
+    D1 --> V["Reçu par le voisin"]
+    D2 -- absente --> F2["Pas de passerelle<br/>« Échec de la transmission »"]
+    D2 --> E["La passerelle route<br/>vers l'autre réseau"]
+    classDef ko fill:#FCEBEB,stroke:#A32D2D,color:#501313
+    class F1,F2,F3 ko
+```
+
+- Une IP tapée à la main saute l'étape 1 ; un nom, une fois traduit, suit exactement le même chemin.
+- La question DNS est elle-même un paquet : un DNS **voisin** est joint en direct, d'où un `nslookup` qui marche sans passerelle (panne n° 3).
+- Masque trop large (panne n° 2) : l'étape 2 répond « oui » à tort, le poste cherche la machine en direct et personne ne répond.
+- « Délai d'attente dépassé » survient **après** l'envoi : le paquet est parti, rien n'est revenu.
+
 ## 6. Les trois pannes provoquées
 
 | Panne | Passerelle | `1.1.1.1` | `nslookup` | Box |
