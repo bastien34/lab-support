@@ -66,6 +66,20 @@ Get-WinEvent -FilterHashtable @{LogName='System'; Id=1074} -MaxEvents 1 | Select
 
 - **À retenir** : un `6005` qui n'est pas précédé d'un `6006` = arrêt brutal. Le `1074` répond à « je n'ai rien touché ».
 
+## Windows : arrêt propre ou brutal ? (journal System)
+
+| Id | Sens | Moment où il est écrit |
+|---|---|---|
+| `1074` | quelqu'un ou un programme a **demandé** l'arrêt, avec son nom | juste avant l'arrêt |
+| `6006` | le journal d'événements s'est **arrêté proprement** | à l'arrêt |
+| `6005` | le journal d'événements a **démarré** | à chaque démarrage, dans tous les cas |
+| `6008` | l'arrêt précédent était **inattendu**, avec l'heure de la coupure | au démarrage suivant |
+| `41` | Kernel-Power : redémarrage sans arrêt propre | au démarrage suivant |
+
+- **Arrêt propre** : `1074` puis `6006`, puis `6005` au démarrage suivant.
+- **Arrêt brutal** : pas de `6006`. Au démarrage suivant : `6005`, `6008` et `41`. Si `BugcheckCode` vaut 0 dans le `41`, il n'y a pas eu d'écran bleu, donc plutôt une coupure de courant.
+- **Piège dans `eventvwr.msc`** : filtrer sur « Critique et Erreur » masque `1074`, `6005` et `6006` (niveau Information). Filtrer par ID.
+
 ---
 
 ## 2. Fichiers système abîmés : `DISM` puis `sfc`
