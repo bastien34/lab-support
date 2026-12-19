@@ -28,14 +28,31 @@ virsh -c qemu:///system snapshot-create-as win11 avant-diag --description "Avant
 virsh -c qemu:///system snapshot-dumpxml win11 avant-diag | grep -E "snapshot='|<state"   # vda : internal
 ```
 
-**Restauration** (VM éteinte ; ⚠️ efface tout ce qui a été fait depuis) :
+**Restauration** (⚠️ efface tout ce qui a été fait depuis l'instantané) :
+
+Trois temps : **arrêter** la VM, **restaurer** les trois éléments, **redémarrer et prouver** que Windows fonctionne.
 
 ```bash
-virsh -c qemu:///system snapshot-revert win11 avant-diag
-UUID=$(virsh -c qemu:///system domuuid win11)
+# 1. Arrêter : ne jamais recopier NVRAM et TPM sous une VM qui tourne
+virsh -c qemu:///system domstate win11                      # état actuel (VM figée = souvent « en cours d'exécution »)
+virsh -c qemu:///system destroy win11                       # ⚠️ arrêt brutal, sans risque ici : on restaure ensuite
+virsh -c qemu:///system domstate win11                      # doit afficher « fermé »
+
+# 2. Restaurer : d'abord le disque, puis les deux fichiers (ils sont les derniers écrits)
+UUID=$(virsh -c qemu:///system domuuid win11)               # nom de la VM obligatoire ; pas d'espace autour de =
+echo "$UUID"                                                # contrôle : pas vide
+virsh -c qemu:///system snapshot-revert win11 avant-diag    # ⚠️ le disque revient à l'instantané
 sudo cp -a ~/labo/sauvegardes/win11-avant-diag/win11_VARS.fd /var/lib/libvirt/qemu/nvram/
 sudo cp -a ~/labo/sauvegardes/win11-avant-diag/"$UUID"/tpm2/tpm2-00.permall /var/lib/libvirt/swtpm/"$UUID"/tpm2/
+
+# 3. Redémarrer et prouver
+virsh -c qemu:///system start win11                         # rend la main tout de suite : rien à détacher
+virt-viewer -c qemu:///system win11 &>/dev/null & disown    # console détachée : Windows démarre-t-il ?
+virsh -c qemu:///system qemu-agent-command win11 '{"execute":"guest-ping"}'   # {"return":{}} = Windows et l'agent répondent
 ```
+
+- `start` qui réussit prouve seulement que la VM tourne, pas que Windows fonctionne : la preuve, c'est `guest-ping` (agent lancé, donc Windows démarré).
+- Piège : `virsh start win11 &>/dev/null && disown` → « current: no such job » (pas de `&`, donc aucun job à détacher).
 
 ---
 
