@@ -20,6 +20,46 @@ Les procédures complètes restent dans les fiches numérotées.
 virsh -c qemu:///system start win11 && { virt-viewer -c qemu:///system win11 &>/dev/null & disown; }
 ```
 
+## Linux : qui écoute sur ce port ? (`ss`)
+
+```
+sudo ss -tlnp                 # tous les ports TCP en écoute
+sudo ss -tlnp 'sport :80'     # seulement le port 80
+```
+
+| Option | Sens | Pourquoi je la mets |
+|---|---|---|
+| `-t` | *tcp* | web, SSH… ; ajouter `-u` (*udp*) pour le DHCP (67) et le DNS (53) → `-tulnp` |
+| `-l` | *listening* | seulement les programmes qui **attendent** des connexions |
+| `-n` | *numeric* | affiche `:80` et non `:http` |
+| `-p` | *process* | affiche le **programme** ; `sudo` nécessaire pour voir ceux des autres comptes |
+
+- **Filtre** : `sport` = port **local** ; `dport` = port de la machine d'en face.
+- **Piège** : espaces obligatoires. `'sport = :80'` ou `'sport :80'`, mais pas `'sport=:80'`.
+- **Lire l'adresse locale** : `127.0.0.1` = cette machine seulement ; `0.0.0.0` = toutes les interfaces ; `%virbr0` = cette interface.
+
+## Linux : un programme s'est fermé tout seul (`journalctl`)
+
+`free -h` montre la mémoire **maintenant** ; le journal montre ce qui s'est passé **au moment** de la fermeture.
+
+```
+sudo journalctl -k -b --no-pager | grep -iE 'oom|killed process'   # tué par le noyau ?
+journalctl -u systemd-oomd -b --no-pager                           # sinon, tué par systemd-oomd ?
+```
+
+| Option | Sens | Pourquoi je la mets |
+|---|---|---|
+| `-k` | *kernel* | seulement les messages du **noyau**, car c'est lui qui tue le programme |
+| `-u <service>` | *unit* | seulement les messages de **ce service** |
+| `-b` | *boot* | depuis le dernier démarrage ; `-b -1` = le démarrage précédent |
+| `--no-pager` | sans pagination | affiche tout d'un coup, sans `less` ; **deux** tirets |
+| `grep -i` | *ignore case* | trouve `oom` comme `OOM` |
+| `grep -E` | *extended* | permet `\|` pour dire « ou » |
+
+- `oom` = *out of memory*. `invoked oom-killer` = qui demandait de la mémoire ; `Killed process` = qui a été tué.
+- **Piège** : la victime n'est pas forcément la coupable.
+- Service en panne : `status` dit l'**état**, `journalctl -u <service> -b` dit **pourquoi**.
+
 ## Windows : lire le message de `ping`
 
 | Message | Piste |
