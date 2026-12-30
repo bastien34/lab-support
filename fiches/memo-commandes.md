@@ -60,6 +60,26 @@ journalctl -u systemd-oomd -b --no-pager                           # sinon, tué
 - **Piège** : la victime n'est pas forcément la coupable.
 - Service en panne : `status` dit l'**état**, `journalctl -u <service> -b` dit **pourquoi**.
 
+## Linux : écrire dans un fichier protégé (`tee`)
+
+`tee` lit ce qui arrive par le tube et l'envoie **à deux endroits** : dans un fichier **et** à l'écran (comme un raccord en T).
+
+```
+echo 'net.ipv4.ip_forward = 1' | sudo tee /etc/sysctl.d/99-ip-forward.conf   # crée ou ÉCRASE
+echo '192.168.100.10 dc01.labo.internal' | sudo tee -a /etc/hosts            # ajoute à la fin
+echo 'texte' | sudo tee fichier > /dev/null                                  # écrit sans rien afficher
+docker compose logs 2>&1 | tee glpi.log                                      # garde une trace, tout en suivant à l'écran
+```
+
+| Forme | Équivalent | Effet |
+|---|---|---|
+| `tee fichier` | `>` | ⚠️ **écrase** le fichier |
+| `tee -a fichier` | `>>` | *append* : **ajoute** à la fin |
+
+- **Pourquoi pas `sudo echo … > fichier` ?** La redirection `>` est faite par **mon shell**, avec mes droits, avant `sudo` → « Permission non accordée ». Avec `| sudo tee`, c'est `tee` qui ouvre le fichier, en root.
+- **Piège** : oublier `-a` sur un fichier existant (`/etc/hosts`, `/etc/fstab`) remplace tout son contenu.
+- `2>&1` : envoie aussi les messages d'erreur dans le tube.
+
 ## Windows : lire le message de `ping`
 
 | Message | Piste |
