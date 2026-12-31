@@ -80,6 +80,27 @@ docker compose logs 2>&1 | tee glpi.log                                      # g
 - **Piège** : oublier `-a` sur un fichier existant (`/etc/hosts`, `/etc/fstab`) remplace tout son contenu.
 - `2>&1` : envoie aussi les messages d'erreur dans le tube.
 
+## Linux : ce nom est-il connu de la machine ? (`getent`)
+
+`getent` (*get entries*) pose la question **au système**, comme le font les programmes : il suit l'ordre fixé dans `/etc/nsswitch.conf`, en général `/etc/hosts` d'abord, le DNS ensuite.
+
+```
+getent hosts intranet.labo.internal    # quelle adresse la machine utilise-t-elle pour ce nom ?
+getent passwd bastien                  # ce compte existe-t-il ? (identifiant, dossier personnel, shell)
+getent group docker                    # ce groupe existe-t-il, et qui en est membre ?
+echo $?                                # juste après : 0 = trouvé, 2 = inconnu
+```
+
+| Je veux savoir… | Commande |
+|---|---|
+| ce que la **machine** utilise vraiment, `/etc/hosts` compris | `getent hosts <nom>` |
+| ce que répond un **serveur DNS** | `nslookup <nom>` ou `nslookup <nom> <serveur>` |
+
+- **Usage type** : prouver qu'une ligne ajoutée dans `/etc/hosts` est prise en compte.
+- **Piège** : aucun affichage = **inconnu**. Il n'y a pas de message d'erreur.
+- **Deux réponses différentes ?** Une ligne oubliée dans `/etc/hosts` masque sans doute le DNS : `grep <nom> /etc/hosts`.
+- `passwd` et `group` trouvent aussi les comptes d'un annuaire, si la machine y est reliée ; `cat /etc/passwd` ne montre que les comptes locaux.
+
 ## Windows : lire le message de `ping`
 
 | Message | Piste |
