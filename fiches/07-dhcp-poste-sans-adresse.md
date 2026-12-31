@@ -1,6 +1,6 @@
 # Fiche 07 — DHCP : le poste n'a pas d'adresse (`169.254.x.x`)
 
-**Date** : 28 décembre 2026
+**Date** : 28 décembre 2026, complétée le 31 décembre 2026 (étendues et options)
 **Environnement** : domaine `labo.internal`, `DC01` (Windows Server 2025, `192.168.100.10`) porte l'annuaire, le DNS et le DHCP ; poste `PC01` (Windows 11 Entreprise) en adresse automatique
 **Objectif** : trouver pourquoi un poste ne reçoit pas de bail, à partir d'une panne réelle du labo.
 
@@ -15,7 +15,7 @@ Le DHCP prête une adresse au poste pour une durée limitée : c'est le **bail**
 | Ce que montre `ipconfig /all` | Sens | Où chercher |
 |---|---|---|
 | `169.254.x.x`, masque `255.255.0.0`, pas de passerelle | **aucun bail reçu** | le serveur DHCP, ou le chemin jusqu'à lui |
-| adresse normale, mais Internet ou le domaine ne marche pas | bail reçu, **options fausses** | passerelle ou DNS de l'étendue |
+| adresse normale, mais Internet ou le domaine ne marche pas | bail reçu, **options fausses** | passerelle ou DNS de l'étendue (partie 6) |
 | adresse normale, mais `Serveur DHCP` inconnu | un autre serveur a répondu | box ou routeur branché sur le réseau |
 
 Une panne de DHCP ne se voit pas tout de suite : un poste garde normalement son adresse jusqu'à la fin du bail. Les postes tombent donc l'un après l'autre.
@@ -90,8 +90,61 @@ En support N1, on constate et on transmet ces éléments : agir sur le serveur D
 - **Alerte jaune « Terminer la configuration DHCP »** : elle peut rester affichée quand tout a été configuré en PowerShell.
 - **Messages `10020`** (adresse IPv6 non fixe) et **`1056`** (compte utilisé pour les inscriptions DNS) : sans lien avec cette panne.
 
+## 6. Bonne adresse, mais mauvais réglages : étendues et options
+
+Ici, le poste a bien reçu un bail. Ce sont les réglages livrés avec l'adresse qui sont faux.
+
+**Étendue** (*scope*) : la plage d'adresses à distribuer dans **un** réseau, avec ses réglages. Un même serveur DHCP peut en porter plusieurs, une par réseau (bureaux, atelier, Wi-Fi…). Le labo n'en a qu'une : `192.168.100.0`.
+
+**Option** : un réglage livré avec l'adresse. Son numéro est fixé par la norme DHCP, donc identique sous Windows, sous Linux ou sur une box.
+
+| Option | Réglage | Paramètre de `Set-DhcpServerv4OptionValue` |
+|---|---|---|
+| 3 | passerelle | `-Router` |
+| **6** | **serveurs DNS** | `-DnsServer` |
+| 15 | nom de domaine | `-DnsDomain` |
+
+### Deux niveaux : l'étendue l'emporte sur le serveur
+
+Une option peut être définie pour tout le **serveur** (valeur par défaut) ou pour une **étendue**. Comme une variable locale masque une variable globale, la valeur de l'étendue masque celle du serveur.
+
+Exemple : le DNS `10.2.0.5` est remplacé par `10.2.0.6`, mais corrigé au niveau du serveur seulement.
+
+| Niveau | DNS défini (option 6) | DNS reçu par les postes |
+|---|---|---|
+| Serveur | `10.2.0.6` | |
+| Étendue Bureaux `10.2.1.0` | `10.2.0.5` | `10.2.0.5` ❌ |
+| Étendue Atelier `10.2.2.0` | `10.2.0.5` | `10.2.0.5` ❌ |
+| Étendue Wi-Fi `10.2.3.0` | rien | `10.2.0.6` ✅ |
+
+Il faut corriger **chaque étendue** qui porte encore l'ancienne valeur.
+
+### La marche à suivre
+
+| Ordre | Machine | Commande | Rôle | Statut |
+|---|---|---|---|---|
+| 1 | serveur | `Get-DhcpServerv4Scope` | **obtenir le `ScopeId`** de chaque étendue | 📖 |
+| 2 | serveur | `Get-DhcpServerv4OptionValue -ScopeId 192.168.100.0` | options de l'étendue ; ajouter `-OptionId 6` pour ne voir que le DNS | 📖 |
+| 3 | serveur | `Get-DhcpServerv4OptionValue` | options du serveur, à comparer | 📖 |
+| 4 | serveur | `Set-DhcpServerv4OptionValue -ScopeId 192.168.100.0 -DnsServer 192.168.100.10` | corriger l'étendue, puis relire avec la commande 2 | ✅ |
+| 5 | poste | `ipconfig /renew`, puis `ipconfig /all` | recevoir la nouvelle valeur et la contrôler | ✅ |
+| 6 | poste | `nslookup dc01.labo.internal` | la preuve : le bon DNS répond | 📖 |
+
+- ⚠️ **Sans `-ScopeId`, `Set-DhcpServerv4OptionValue` règle le niveau du serveur** : elle réussit sans message, mais rien ne change pour les postes si l'étendue a sa propre valeur (vécu le 30 décembre).
+- Inutile de relancer le service DHCP après un changement d'option.
+- Sans `/renew` ni redémarrage, un poste garde l'ancienne valeur jusqu'au renouvellement du bail, normalement à la moitié de sa durée.
+- Un DNS saisi **à la main** sur le poste n'est pas effacé par `/renew` : il faut `Set-DnsClientServerAddress -InterfaceAlias "Ethernet" -ResetServerAddresses` (console élevée).
+
+### La panne du 30 décembre
+
+- **Symptôme** : ni Internet ni intranet, plusieurs postes touchés, adresses normales.
+- **Cause** : option DNS de l'étendue à `192.168.100.20` au lieu de `192.168.100.10`.
+- **Vérification** : `nslookup <nom> 192.168.100.10` répond : le serveur DNS va bien, c'est le réglage distribué qui est faux.
+- **Réparation** : commandes 4 et 5 ci-dessus.
+
 ## À retenir
 - `169.254` = aucun bail : le DNS et le masque ne sont pas en cause.
+- Bonne adresse, mais mauvais DNS : lire les options de l'**étendue**, qui l'emportent sur celles du serveur.
 - Un service qui tourne n'est pas forcément un service qui répond : vérifier `IsAuthorized`.
 - Relever les indices **avant** de réparer, puis distinguer le dépannage de la correction durable.
 - ⚠️ Jamais d'`ipconfig /release` sur un poste dépanné à distance : la connexion serait coupée.
